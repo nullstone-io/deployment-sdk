@@ -4,6 +4,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	nsaws "github.com/nullstone-io/deployment-sdk/aws"
 	"github.com/nullstone-io/deployment-sdk/aws/creds"
+	nslambda "github.com/nullstone-io/deployment-sdk/aws/lambda"
 	"github.com/nullstone-io/deployment-sdk/docker"
 	"github.com/nullstone-io/deployment-sdk/outputs"
 	"gopkg.in/nullstone-io/go-api-client.v0/types"
@@ -20,24 +21,14 @@ type Outputs struct {
 	// When empty, triggers invoke the function directly ($LATEST).
 	LambdaAlias string `ns:"lambda_alias,optional"`
 	// LambdaVersionsToKeep is how many published versions remain after a deploy, counting the live one.
-	// Only used when LambdaAlias is set. When the module does not emit it, DefaultVersionsToKeep is used.
+	// Only used when LambdaAlias is set. When the module does not emit it, nslambda.DefaultVersionsToKeep is used.
 	LambdaVersionsToKeep *int `ns:"lambda_versions_to_keep,optional"`
 }
 
-// DefaultVersionsToKeep is how many published versions remain after a deploy when the module does not say.
-const DefaultVersionsToKeep = 3
-
 // VersionsToKeep returns how many published versions to retain after a deploy.
 // usingDefault is true when the module did not emit `lambda_versions_to_keep`.
-// The live version is never pruned, so anything below 1 is treated as 1.
 func (o Outputs) VersionsToKeep() (keep int, usingDefault bool) {
-	if o.LambdaVersionsToKeep == nil {
-		return DefaultVersionsToKeep, true
-	}
-	if *o.LambdaVersionsToKeep < 1 {
-		return 1, false
-	}
-	return *o.LambdaVersionsToKeep, false
+	return nslambda.VersionsToKeep(o.LambdaVersionsToKeep)
 }
 
 func (o *Outputs) InitializeCreds(source outputs.RetrieverSource, ws *types.Workspace) {
