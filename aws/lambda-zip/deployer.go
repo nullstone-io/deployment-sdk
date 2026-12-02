@@ -41,6 +41,7 @@ func (d Deployer) Print() {
 	fmt.Fprintf(stderr, "	region:                %s\n", d.Infra.Region)
 	fmt.Fprintf(stderr, "	lambda_name:           %s\n", d.Infra.LambdaName)
 	fmt.Fprintf(stderr, "	artifacts_bucket_name: %s\n", d.Infra.ArtifactsBucketName)
+	nslambda.PrintRolloutOutputs(stderr, d.Infra.LambdaAlias, d.Infra.LambdaVersionsToKeep)
 }
 
 func (d Deployer) Deploy(ctx context.Context, meta app.DeployMetadata) (string, error) {
@@ -98,6 +99,15 @@ func (d Deployer) Deploy(ctx context.Context, meta app.DeployMetadata) (string, 
 		return "", fmt.Errorf("error waiting for updated lambda code: %w", err)
 	}
 	colorstring.Fprintln(stderr, "[green]Code updated")
+
+	// Without an alias, triggers invoke the function directly ($LATEST), so the deploy is already live.
+	// With an alias, the deploy only takes effect once the alias points at a published version.
+	if d.Infra.LambdaAlias != "" {
+		keep, _ := d.Infra.VersionsToKeep()
+		if err := nslambda.RolloutVersion(ctx, stderr, d.Infra, d.Infra.LambdaAlias, keep, fmt.Sprintf("app version %s", meta.Version), heartbeat); err != nil {
+			return "", err
+		}
+	}
 
 	colorstring.Fprintf(stderr, "[bold]Deployed app %q\n", d.Details.App.Name)
 	return "", nil
