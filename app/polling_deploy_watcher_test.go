@@ -32,6 +32,11 @@ func TestPollingDeployWatcher(t *testing.T) {
 	type statusCall struct {
 		rolloutStatus RolloutStatus
 		error         error
+		// blockUntilTimeout makes this call sleep past the watcher's Timeout.
+		// When it returns, the timeout channel has already fired and the poll delay
+		// timer has not started yet, so the watcher's select observes the timeout
+		// deterministically instead of racing it against the delay.
+		blockUntilTimeout bool
 	}
 	tests := []struct {
 		name        string
@@ -57,7 +62,8 @@ func TestPollingDeployWatcher(t *testing.T) {
 					error: fmt.Errorf("status is not supported for the ec2 provider"),
 				},
 				{
-					error: fmt.Errorf("status is not supported for the ec2 provider"),
+					error:             fmt.Errorf("status is not supported for the ec2 provider"),
+					blockUntilTimeout: true,
 				},
 			},
 			expects: ErrTimeout,
@@ -78,7 +84,8 @@ func TestPollingDeployWatcher(t *testing.T) {
 					rolloutStatus: RolloutStatusInProgress,
 				},
 				{
-					rolloutStatus: RolloutStatusInProgress,
+					rolloutStatus:     RolloutStatusInProgress,
+					blockUntilTimeout: true,
 				},
 			},
 			expects: ErrTimeout,
@@ -98,15 +105,20 @@ func TestPollingDeployWatcher(t *testing.T) {
 				StatusGetter: mockGetter,
 				OsWriters:    osWriters,
 				Delay:        1 * time.Millisecond,
-				Timeout:      2 * time.Millisecond,
+				// Far longer than the mocked calls take, so the timeout is only ever
+				// reached by a call that blocks on purpose (blockUntilTimeout).
+				Timeout: 200 * time.Millisecond,
 			}
 
 			for _, call := range test.statusCalls {
-				mockGetter.On("GetDeployStatus",
+				c := mockGetter.On("GetDeployStatus",
 					mock.Anything,
 					mock.AnythingOfType("string")).
 					Return(call.rolloutStatus, call.error).
 					Once()
+				if call.blockUntilTimeout {
+					c.Run(func(mock.Arguments) { time.Sleep(2 * mockWatcher.Timeout) })
+				}
 			}
 			mockGetter.On("Close")
 
