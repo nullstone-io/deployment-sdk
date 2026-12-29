@@ -4,7 +4,7 @@ This package provides a generalized mechanism to retrieve metrics from cloudwatc
 
 Here is a high-level workflow of how the `Getter` struct retrieves metrics for any cloudwatch metrics:
 1. Get `metrics_reader` (aws user) and `metrics_mappings` from workspace outputs.
-2. Calculate a period for querying metrics that will produce approximately 60 datapoints per series. (This provides a nice balance of performance and granularity.)
+2. Calculate a period for querying metrics that will produce at most 180 datapoints per series, never smaller than 1 minute. (This provides a nice balance of performance and granularity.) The period is returned as `periodSec` so that a consumer can tell which periods have no data.
 3. Run an API call to `GetMetricData` using `metrics_mappings` from workspace outputs to query all metric data.
 4. Map the results back to a standardized metrics dataset. (This dataset is consistent across all metric sources.)
 

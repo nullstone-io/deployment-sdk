@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/nullstone-io/deployment-sdk/logging"
 	"github.com/nullstone-io/deployment-sdk/outputs"
@@ -50,6 +51,7 @@ func (g Getter) GetMetrics(ctx context.Context, options workspace.MetricsGetterO
 	client := NewPrometheusClient(ctx, g.Infra.ProjectId, tokenSource)
 
 	result := workspace.NewMetricsData()
+	result.PeriodSec = int(CalcPeriod(options.StartTime, options.EndTime) / time.Second)
 	wg := &sync.WaitGroup{}
 	fetchers := make([]*TimeSeriesFetcher, 0)
 	for i, grp := range g.Infra.MetricsMappings {

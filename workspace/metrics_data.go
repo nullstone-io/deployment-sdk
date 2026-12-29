@@ -20,6 +20,10 @@ type MetricsData struct {
 	//     "cpu-reserved" series
 	//     "cpu-utilized" series
 	Metrics map[string]*MetricDataset `json:"metrics"`
+
+	// PeriodSec is the number of seconds between datapoints that was requested from the metrics provider
+	// A series that has consecutive datapoints further apart than this has no data for the periods in between
+	PeriodSec int `json:"periodSec"`
 }
 
 func (d *MetricsData) GetDataset(metricName string, metricType MetricDatasetType, unit string) *MetricDataset {
