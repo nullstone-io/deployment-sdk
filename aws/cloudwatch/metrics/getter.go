@@ -53,6 +53,7 @@ func (g Getter) GetMetrics(ctx context.Context, options workspace.MetricsGetterO
 	cwClient := cloudwatch.NewFromConfig(nsaws.NewConfig(g.Infra.MetricsReader, g.Infra.Region))
 	paginator := cloudwatch.NewGetMetricDataPaginator(cwClient, input)
 	result := workspace.NewMetricsData()
+	result.PeriodSec = int(periodSec)
 	for paginator.HasMorePages() {
 		out, err := paginator.NextPage(ctx)
 		if err != nil {
